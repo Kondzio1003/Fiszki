@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fiszki</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+      margin: 0;
+      padding: 20px;
+      background: #f5f5f5;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    h1, h2 {
+      margin: 0 0 10px 0;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 600px;
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+    }
+
+    select, input {
+      width: 100%;
+      padding: 10px;
+      margin: 5px 0;
+      font-size: 16px;
+      border-radius: 8px;
+      border: 1px solid #9b59b6;
+      box-sizing: border-box;
+    }
+
+    button {
+      padding: 10px 20px;
+      margin: 5px 5px 5px 0;
+      font-size: 16px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      background: #8e44ad;
+      color: white;
+      transition: background 0.2s;
+    }
+
+    button:hover {
+      background: #732d91;
+    }
+
+    .category-block {
+      border: 1px solid #9b59b6;
+      border-radius: 10px;
+      margin-bottom: 15px;
+      padding: 10px;
+      background: #f4ecf7;
+    }
+
+    .category-header {
+      font-weight: bold;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      user-select: none;
+    }
+
+    .category-header span.arrow {
+      display: inline-block;
+      transition: transform 0.3s;
+    }
+
+    .category-header.collapsed span.arrow {
+      transform: rotate(-90deg);
+    }
+
+    .flashcard {
+      background: #dcd0eb;
+      padding: 10px;
+      border-radius: 6px;
+      margin: 10px 0;
+    }
+
+    .flashcard button {
+      background: #e74c3c;
+    }
+
+    .flashcard button:hover {
+      background: #c0392b;
+    }
+
+    .study-options {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 10px 0;
+    }
+
+    .study-options button.select-all-btn {
+      align-self: flex-start;
+      padding: 5px 12px;
+      font-size: 14px;
+      border-radius: 8px;
+      background: #9b59b6;
+      color: white;
+      cursor: pointer;
+      margin-bottom: 6px;
+      transition: background 0.2s;
+    }
+
+    .study-options button.select-all-btn:hover {
+      background: #8e44ad;
+    }
+
+    #checkbox-categories {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 10px;
+      border: 1px solid #9b59b6;
+      border-radius: 12px;
+      background: #f4ecf7;
+      max-height: 250px;
+      overflow-y: auto;
+      width: fit-content;
+    }
+
+    #checkbox-categories label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: #fff;
+      border: 1px solid #9b59b6;
+      cursor: pointer;
+      transition: background 0.2s;
+      width: auto;
+    }
+
+    #checkbox-categories label:hover {
+      background: #e6d6f0;
+    }
+
+    #checkbox-categories input[type=checkbox] {
+      transform: scale(1.1);
+      cursor: pointer;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    @media (max-width: 420px) {
+      .container {
+        padding: 16px;
+      }
+      button {
+        font-size: 14px;
+        padding: 8px 16px;
+      }
+      input, select {
+        font-size: 14px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container" id="main-container">
+    <div id="add-container">
+      <h1>Moje fiszki</h1>
+      <input id="question" placeholder="Pytanie" />
+      <input id="answer" placeholder="Odpowiedź" />
+      <select id="category-select">
+        <option value="">-- Wybierz kategorię lub wpisz nową --</option>
+      </select>
+      <input id="category-new" placeholder="Nowa kategoria (opcjonalnie)" />
+      <button onclick="addFlashcard()">Dodaj fiszkę</button>
+
+      <h2>Tryb nauki</h2>
+      <div class="study-options">
+        <button class="select-all-btn" onclick="selectAllCategories()">Wybierz wszystkie kategorie</button>
+        <div id="checkbox-categories"></div>
+      </div>
+      <button onclick="startStudy()">Rozpocznij naukę</button>
+
+      <h2>Kategorie i fiszki</h2>
+      <div id="categories"></div>
+    </div>
+
+    <div id="study-container" class="hidden">
+      <h1>Tryb nauki</h1>
+      <div id="study-flashcard" class="flashcard"></div>
+      <button id="show-answer-btn">Pokaż odpowiedź</button>
+      <button id="next-flashcard-btn">Następna fiszka</button>
+      <button onclick="exitStudy()">Zakończ naukę</button>
+    </div>
+  </div>
+
+<script>
+  let flashcards = JSON.parse(localStorage.getItem("flashcards") || "[]");
+
+  function escapeHtml(str) {
+    return str.replace(/[&<>'"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  function save() {
+    localStorage.setItem("flashcards", JSON.stringify(flashcards));
+  }
+
+  function updateCategorySelect() {
+    const select = document.getElementById('category-select');
+    const categories = [...new Set(flashcards.map(fc => fc.c))].sort();
+    const currentValue = select.value;
+    select.innerHTML = '<option value="">-- Wybierz kategorię lub wpisz nową --</option>';
+    categories.forEach(cat => {
+      const option = document.createElement('option');
+      option.value = cat;
+      option.textContent = cat;
+      select.appendChild(option);
+    });
+    if (categories.includes(currentValue)) select.value = currentValue;
+  }
+
+  function addFlashcard() {
+    const q = question.value.trim();
+    const a = answer.value.trim();
+    let c = document.getElementById('category-new').value.trim();
+    if (!c) c = document.getElementById('category-select').value || 'Bez kategorii';
+    if (!q || !a) return;
+
+    flashcards.push({ q, a, c });
+    save();
+
+    question.value = '';
+    answer.value = '';
+    document.getElementById('category-new').value = '';
+    document.getElementById('category-select').value = '';
+
+    render();
+    updateCategorySelect();
+  }
+
+  function deleteFlashcard(index) {
+    flashcards.splice(index, 1);
+    save();
+    render();
+    updateCategorySelect();
+  }
+
+  function renderCategoryCheckboxes(categories) {
+    const container = document.getElementById("checkbox-categories");
+    container.innerHTML = '';
+    categories.forEach(cat => {
+      const label = document.createElement('label');
+      label.innerHTML = `<input type='checkbox' class='study-cat' value='${escapeHtml(cat)}'> ${escapeHtml(cat)}`;
+      container.appendChild(label);
+    });
+  }
+
+  function selectAllCategories() {
+    const all = document.querySelectorAll('.study-cat');
+    all.forEach(cb => cb.checked = true);
+  }
+
+  function toggleCategory(id, header) {
+    const block = document.getElementById("block-" + id);
+    const isHidden = block.classList.toggle("hidden");
+    header.classList.toggle("collapsed", isHidden);
+  }
+
+  function render() {
+    const container = document.getElementById("categories");
+    const grouped = {};
+
+    flashcards.forEach((fc, index) => {
+      if (!grouped[fc.c]) grouped[fc.c] = [];
+      grouped[fc.c].push({ ...fc, index });
+    });
+
+    const categories = Object.keys(grouped).sort();
+    renderCategoryCheckboxes(categories);
+    updateCategorySelect();
+
+    container.innerHTML = '';
+
+    categories.forEach(cat => {
+      const blockDiv = document.createElement('div');
+      blockDiv.className = 'category-block';
+
+      const headerDiv = document.createElement('div');
+      headerDiv.className = 'category-header';
+      headerDiv.innerHTML = `<span>${escapeHtml(cat)}</span><span class='arrow'>▼</span>`;
+      headerDiv.addEventListener('click', () => toggleCategory(cat, headerDiv));
+      blockDiv.appendChild(headerDiv);
+
+      const innerDiv = document.createElement('div');
+      innerDiv.id = 'block-' + cat;
+
+      grouped[cat].forEach(fc => {
+        const card = document.createElement('div');
+        card.className = 'flashcard';
+        card.innerHTML = `<b>P:</b> ${escapeHtml(fc.q)}<br><b>O:</b> ${escapeHtml(fc.a)}<br><button onclick='deleteFlashcard(${fc.index})'>Usuń</button>`;
+        innerDiv.appendChild(card);
+      });
+
+      blockDiv.appendChild(innerDiv);
+      container.appendChild(blockDiv);
+    });
+  }
+
+  // --- Tryb nauki SPA ---
+  let studyFlashcards = [];
+  let currentIndex = 0;
+
+  function startStudy() {
+    const selectedCategories = Array.from(document.querySelectorAll('.study-cat:checked')).map(cb => cb.value);
+
+    if (selectedCategories.length === 0) {
+      alert("Wybierz co najmniej jedną kategorię.");
+      return;
+    }
+
+    studyFlashcards = flashcards.filter(fc => selectedCategories.includes(fc.c));
+    currentIndex = 0;
+
+    document.getElementById("add-container").classList.add("hidden");
+    document.getElementById("study-container").classList.remove("hidden");
+
+    showFlashcard();
+  }
+
+  function showFlashcard() {
+    const cardDiv = document.getElementById("study-flashcard");
+    const flash = studyFlashcards[currentIndex];
+    cardDiv.innerHTML = `<b>P:</b> ${escapeHtml(flash.q)}<br><b>O:</b> <span class='hidden' id='answer-text'>${escapeHtml(flash.a)}</span>`;
+  }
+
+  document.getElementById("show-answer-btn").addEventListener('click', () => {
+    const ans = document.getElementById('answer-text');
+    if (ans) ans.classList.remove('hidden');
+  });
+
+  document.getElementById("next-flashcard-btn").addEventListener('click', () => {
+    currentIndex = (currentIndex + 1) % studyFlashcards.length;
+    showFlashcard();
+  });
+
+  function exitStudy() {
+    document.getElementById("study-container").classList.add("hidden");
+    document.getElementById("add-container").classList.remove("hidden");
+  }
+
+  render();
+</script>
+</body>
+</html>
